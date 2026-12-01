@@ -9,6 +9,13 @@ const generatedRoot = join(siteRoot, 'src', 'generated')
 const sourceRoot = join(generatedRoot, 'papers.ts')
 
 const featured = new Map([
+  ['module-lwe-2026-assessment/module-lwe-2026-assessment.pdf', {
+    rank: 0,
+    title: 'Module-LWE Quantum-Algorithm Assessment',
+    subtitle: 'ML-KEM, ML-DSA, Pulsar, Corona, and Quasar',
+    abstract: 'Lean-checked sampler-rank arithmetic and Theorem C large-modulus applicability, with explicit representation bounds, all-network scope, and deployment assurance limits. Magnetar readiness is not claimed.',
+    tags: ['Module-LWE', 'ML-KEM', 'ML-DSA', 'Formal Proofs'],
+  }],
   ['lux-aivm/lux-aivm.pdf', {
     rank: 0,
     title: 'AIVM: Proof of AI',

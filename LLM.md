@@ -6,6 +6,11 @@ Papers in this repo are the LaTeX backing for the LP / HIP proposal
 set. Pulsar (HIP-0084 / LP-171) and Z-Wing (LP-9702 — hybrid PQ secure
 channel) are the new additions this session.
 
+`module-lwe-2026-assessment/` is the exact PDF/TeX mirror of the canonical
+artifact in `luxfi/proofs`. It covers ML-KEM, ML-DSA, Pulsar, Corona, and all
+named networks, and explicitly does not claim Magnetar readiness or a live
+deployment policy.
+
 ### Recent significant commits
 
 | SHA | Impact |

@@ -157,6 +157,7 @@ Auto-generated catalogue of research papers — regenerated 2026-05-18.
 | `lux-zap-benchmarks` | `lux-zap-benchmarks/lux-zap-benchmarks.tex` | ✓ |
 | `lux-zchain` | `lux-zchain/lux-zchain.tex` | ✓ |
 | `mpc-custody` | `mpc-custody/mpc-custody.tex` | ✓ |
+| `module-lwe-2026-assessment` | `module-lwe-2026-assessment/module-lwe-2026-assessment.tex` | ✓ |
 | `nasua` | `nasua/nasua.tex` | ✓ |
 | `post-quantum-securities` | `post-quantum-securities/post-quantum-securities.tex` | ✓ |
 | `pq-rns` | `pq-rns/pq-rns.tex` | ✓ |
