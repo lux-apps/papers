@@ -18,8 +18,11 @@ export function Header({ config }: { config: SiteConfig }) {
         </a>
         <div className="flex items-center gap-4">
           <nav className="hidden items-center gap-5 text-sm md:flex">
-            <a href="https://proofs.lux.network" className="text-muted-foreground transition-colors hover:text-foreground">Formal Proofs</a>
-            <a href={config.website} className="text-muted-foreground transition-colors hover:text-foreground">Network</a>
+            <a href={config.proposals} className="text-muted-foreground transition-colors hover:text-foreground">LPs</a>
+            <a href={config.proofs} className="text-muted-foreground transition-colors hover:text-foreground">Proofs</a>
+            <a href="/papers.json" className="font-mono text-xs text-muted-foreground transition-colors hover:text-foreground">papers.json</a>
+            <a href={config.ecosystem.hanzoPapers} className="text-muted-foreground transition-colors hover:text-foreground">Hanzo</a>
+            <a href={config.ecosystem.zooPapers} className="text-muted-foreground transition-colors hover:text-foreground">Zoo</a>
             <a href={config.github} className="text-muted-foreground transition-colors hover:text-foreground">GitHub</a>
           </nav>
           <button
