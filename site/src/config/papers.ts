@@ -11,6 +11,10 @@ export interface PaperConfig {
   latexUrl?: string
   githubUrl: string
   authors: readonly string[]
+  date: string
+  year: number
+  revised?: string
+  dateSource: string
   tags: readonly string[]
   lps: readonly string[]
   bibtex: string

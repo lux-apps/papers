@@ -283,7 +283,172 @@ function lpUrl(lp) {
   return `${LPS_ORIGIN}/docs/lp-${padded}/`
 }
 
-function makeBibtex({ id, title, authors, pdfUrl, lps }) {
+// Curated original publication date overrides strictly for papers whose
+// first-commit \date{} was later overwritten or cleared during a revision.
+const originalDateOverrides = new Map([
+  // First commit 27241d1 (2025-09-20) had \date{February 2025}; overwritten to \date{2026} in 6d16e3a benchmark refresh.
+  ['evmgpu-benchmark/evmgpu-benchmark.pdf', { date: '2025-02', source: 'first-commit-tex:27241d1' }],
+  // First commit e53c7e3 (2023-12-20) had \date{2025}; cleared to \date{} in 3a96b33.
+  ['lux-lightspeed-dex/lux-lightspeed-dex.pdf', { date: '2025', source: 'first-commit-tex:e53c7e3' }],
+])
+
+const MONTHS = {
+  january: '01', jan: '01',
+  february: '02', feb: '02',
+  march: '03', mar: '03',
+  april: '04', apr: '04',
+  may: '05',
+  june: '06', jun: '06',
+  july: '07', jul: '07',
+  august: '08', aug: '08',
+  september: '09', sep: '09', sept: '09',
+  october: '10', oct: '10',
+  november: '11', nov: '11',
+  december: '12', dec: '12',
+}
+
+const GENERIC_BASENAMES = new Set(['paper.tex', 'paper.pdf', 'README.tex', 'README.pdf', 'main.tex', 'main.pdf'])
+
+function buildFirstCommitIndex() {
+  const shallow = execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: repoRoot }).toString().trim()
+  if (shallow === 'true') {
+    throw new Error('Shallow git clone detected; full history (fetch-depth: 0) is required to resolve true original publication dates.')
+  }
+  const raw = execFileSync(
+    'git',
+    ['log', '--reverse', '--format=COMMIT|%H|%as', '--name-status'],
+    { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024 },
+  ).toString()
+  const byPath = new Map()
+  const byStem = new Map()
+  const byBase = new Map()
+  let current = null
+  for (const line of raw.split('\n')) {
+    if (line.startsWith('COMMIT|')) {
+      const [, sha, date] = line.split('|')
+      current = { sha, date }
+      continue
+    }
+    if (!line.trim() || !current) continue
+    const parts = line.split('\t')
+    if (parts.length < 2) continue
+    const filePath = parts[parts.length - 1]
+    if (filePath.startsWith('site/')) continue
+    if (!byPath.has(filePath)) byPath.set(filePath, current)
+    const stem = filePath.replace(/\.(tex|pdf|md)$/i, '')
+    if (!byStem.has(stem)) byStem.set(stem, current)
+    const base = basename(filePath)
+    if ((filePath.endsWith('.tex') || filePath.endsWith('.pdf')) && !GENERIC_BASENAMES.has(base)) {
+      if (!byBase.has(base)) byBase.set(base, current)
+    }
+  }
+  return { byPath, byStem, byBase }
+}
+
+function extractTexDate(tex) {
+  if (!tex) return undefined
+  const idx = tex.indexOf('\\date{')
+  if (idx === -1) return undefined
+  let depth = 0
+  const start = idx + 6
+  for (let i = start; i < tex.length; i++) {
+    if (tex[i] === '{' && tex[i - 1] !== '\\') depth++
+    else if (tex[i] === '}' && tex[i - 1] !== '\\') {
+      if (depth === 0) return tex.slice(start, i).trim()
+      depth--
+    }
+  }
+  return undefined
+}
+
+function parseSingleDate(str) {
+  if (!str) return undefined
+  const s = str.replace(/~/g, ' ').replace(/\s+/g, ' ').trim()
+  if (/\\today/.test(s)) return undefined
+  let m = s.match(/\b(20[12]\d)-(\d{2})-(\d{2})\b/)
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`
+  m = s.match(/\b(20[12]\d)-(\d{2})\b/)
+  if (m) return `${m[1]}-${m[2]}`
+  m = s.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(20[12]\d)\b/i)
+  if (m) return `${m[3]}-${MONTHS[m[1].toLowerCase()]}-${m[2].padStart(2, '0')}`
+  m = s.match(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?,?\s+(20[12]\d)\b/i)
+  if (m) return `${m[3]}-${MONTHS[m[2].toLowerCase()]}-${m[1].padStart(2, '0')}`
+  m = s.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(20[12]\d)\b/i)
+  if (m) return `${m[2]}-${MONTHS[m[1].toLowerCase()]}`
+  m = s.match(/\b(20[12]\d)\b/)
+  if (m) return m[1]
+  return undefined
+}
+
+function parseTexDateAndRevision(raw) {
+  if (!raw) return { date: undefined, revised: undefined }
+  const clean = raw.replace(/~/g, ' ').replace(/\s+/g, ' ').trim()
+  if (/\\today/.test(clean)) return { date: undefined, revised: undefined }
+  const revMatch = clean.match(/Revised:?\s*([^|)]+)/i)
+  const revised = revMatch ? parseSingleDate(revMatch[1]) : undefined
+  const origMatch = clean.match(/Original:\s*([^|\\(]+)/i)
+  const date = origMatch
+    ? parseSingleDate(origMatch[1])
+    : parseSingleDate(clean.split(/\\quad|\||\(Revised|Revised/i)[0].trim())
+  return { date, revised }
+}
+
+function resolvePublicationDate(pdfPath, sourcePath, firstCommitIndex) {
+  const candidates = [
+    sourcePath ? firstCommitIndex.byPath.get(sourcePath) : undefined,
+    sourcePath ? firstCommitIndex.byStem.get(sourcePath.replace(/\.tex$/i, '')) : undefined,
+    sourcePath ? firstCommitIndex.byBase.get(basename(sourcePath)) : undefined,
+    firstCommitIndex.byPath.get(pdfPath),
+    firstCommitIndex.byStem.get(pdfPath.replace(/\.pdf$/i, '')),
+    firstCommitIndex.byBase.get(basename(pdfPath)),
+  ].filter(Boolean).sort((a, b) => a.date.localeCompare(b.date))
+  const earliestGit = candidates[0]
+
+  const texContent = sourcePath ? readFileSync(join(repoRoot, sourcePath), 'utf8') : undefined
+  const rawTexDate = extractTexDate(texContent)
+  const { date: parsedTexDate, revised } = parseTexDateAndRevision(rawTexDate)
+
+  const override = originalDateOverrides.get(pdfPath)
+  if (override) {
+    return {
+      date: override.date,
+      year: Number.parseInt(override.date.slice(0, 4), 10),
+      revised,
+      dateSource: override.source,
+    }
+  }
+
+  if (parsedTexDate) {
+    // Refine year-only \date{YYYY} to exact YYYY-MM-DD when the earliest git commit is in the same year.
+    if (parsedTexDate.length === 4 && earliestGit && earliestGit.date.startsWith(parsedTexDate)) {
+      return {
+        date: earliestGit.date,
+        year: Number.parseInt(earliestGit.date.slice(0, 4), 10),
+        revised,
+        dateSource: `tex-date+git-first-commit:${earliestGit.sha.slice(0, 7)}`,
+      }
+    }
+    return {
+      date: parsedTexDate,
+      year: Number.parseInt(parsedTexDate.slice(0, 4), 10),
+      revised,
+      dateSource: 'tex-date',
+    }
+  }
+
+  if (earliestGit) {
+    return {
+      date: earliestGit.date,
+      year: Number.parseInt(earliestGit.date.slice(0, 4), 10),
+      revised,
+      dateSource: `git-first-commit:${earliestGit.sha.slice(0, 7)}`,
+    }
+  }
+
+  throw new Error(`Unable to resolve verifiable original publication date for ${pdfPath}`)
+}
+
+function makeBibtex({ id, title, authors, year, pdfUrl, lps }) {
   const key = `lux_${id.replace(/[^a-z0-9]+/gi, '_')}`
   const safeTitle = title.replace(/[{}]/g, '')
   const note = lps.length ? `\n  note         = {Implements ${lps.join(', ')}},` : ''
@@ -291,7 +456,7 @@ function makeBibtex({ id, title, authors, pdfUrl, lps }) {
   author       = {${authors.join(' and ')}},
   title        = {{${safeTitle}}},
   institution  = {Lux Industries Inc.},
-  year         = {2026},
+  year         = {${year}},
   url          = {${SITE_ORIGIN}${pdfUrl}},${note}
 }`
 }
@@ -309,6 +474,8 @@ rmSync(pdfRoot, { recursive: true, force: true })
 mkdirSync(pdfRoot, { recursive: true })
 mkdirSync(generatedRoot, { recursive: true })
 
+const firstCommitIndex = buildFirstCommitIndex()
+
 const papers = trackedPdfs().map((path) => {
   const absPath = join(repoRoot, path)
   const pdfBytes = assertValidPdf(absPath, path)
@@ -322,7 +489,8 @@ const papers = trackedPdfs().map((path) => {
   const authors = ['Lux Industries']
   const lps = detail?.lps || paperLps.get(path) || []
   const pdfUrl = `/pdfs/${outputName}`
-  const bibtex = makeBibtex({ id, title, authors, pdfUrl, lps })
+  const { date, year, revised, dateSource } = resolvePublicationDate(path, source, firstCommitIndex)
+  const bibtex = makeBibtex({ id, title, authors, year, pdfUrl, lps })
   return {
     id,
     title,
@@ -334,6 +502,10 @@ const papers = trackedPdfs().map((path) => {
     latexUrl: source ? `${REPO_URL}/blob/main/${source}` : undefined,
     githubUrl: source ? `${REPO_URL}/blob/main/${source}` : REPO_URL,
     authors,
+    date,
+    year,
+    ...(revised ? { revised } : {}),
+    dateSource,
     tags: detail?.tags || [category],
     lps,
     bibtex,

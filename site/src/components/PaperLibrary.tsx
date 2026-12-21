@@ -13,7 +13,7 @@ export function PaperLibrary({ papers }: { papers: readonly PaperConfig[] }) {
     const needle = query.trim().toLowerCase()
     return papers.filter((paper) => {
       const categoryMatches = category === 'All' || paper.category === category || paper.tags.includes(category)
-      const queryMatches = !needle || [paper.title, paper.subtitle, paper.category, paper.abstract, ...paper.tags, ...paper.lps, ...paper.authors].join(' ').toLowerCase().includes(needle)
+      const queryMatches = !needle || [paper.title, paper.subtitle, paper.category, paper.abstract, paper.date, ...paper.tags, ...paper.lps, ...paper.authors].join(' ').toLowerCase().includes(needle)
       return categoryMatches && queryMatches
     })
   }, [papers, query, category])
