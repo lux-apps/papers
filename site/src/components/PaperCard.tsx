@@ -38,7 +38,9 @@ export function PaperCard({ paper }: { paper: PaperConfig }) {
       <h2 className="mb-1 text-base font-semibold leading-snug">{paper.title}</h2>
       <h3 className="mb-3 text-sm leading-snug text-muted-foreground">{paper.subtitle}</h3>
       {paper.abstract ? <p className="mb-4 line-clamp-4 text-sm leading-relaxed text-muted-foreground/85">{paper.abstract}</p> : null}
-      <p className="mb-3 mt-auto text-xs text-muted-foreground">{paper.authors.join(' · ')}</p>
+      <p className="mb-3 mt-auto text-xs text-muted-foreground">
+        {paper.authors.join(' · ')} · <time dateTime={paper.date}>{paper.date}</time>
+      </p>
       {paper.lps.length > 0 ? (
         <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Related Lux Proposals">
           {paper.lps.map((lp) => (
